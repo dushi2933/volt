@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Volt, Vesper and Nova</title>
+<style>
+:root{color-scheme:dark;--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--line:#45336e;--volt:#ffd84d;--vesper:#62f0c4;--nova:#7cb8ff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:700px;height:100%;margin:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.who{display:flex;gap:8px}
+.who div{flex:1;text-align:center;padding:10px;border:2px solid var(--line);border-radius:40px;color:var(--c);font-weight:700}
+.who div.on{border-color:var(--c);box-shadow:0 0 18px var(--c)}
+#log{flex:1;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#log p{margin:0 0 10px;padding:8px 12px;background:var(--panel);border-left:4px solid var(--c,var(--line))}
+.row{display:flex;gap:8px}
+input,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);padding:10px 12px}
+input{flex:1;min-width:0}
+button{cursor:pointer}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap"><style>
+:root{--bg:#f3effa;--panel:#fff;--ink:#22143a;--dim:#655780;--a:#0b7f66;--b:#c2415b;--line:#cfc3e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}
+:root{--p:var(--panel);--i:var(--ink);--l:var(--line)}body,button,input{font-family:'Chakra Petch',system-ui,sans-serif}section,#log p{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}a{color:var(--a)}</style>
+</head>
+<body>
+<main><p style="margin:0;text-align:center"><a href="./">Back to VOLT</a></p>
+<div class="who" id="who"></div>
+<div id="log" aria-live="polite"></div>
+<div class="row"><input id="q" placeholder="Nova, tell me a joke" aria-label="Message or topic"><button id="send">Send</button></div>
+<div class="row"><button id="mic">Talk</button><button id="chat">Let them talk</button><button id="stop">Stop</button></div>
+</main>
+<script>
+const URL_ = 'https://volt-server.lisarasecret.workers.dev';
+const bots = {
+  volt:   {name:'Volt',   style:'energetic, bold and playful', pitch:0.8, rate:1.1,  match:/\b(volt|vault|bolt)\b/i},
+  vesper: {name:'Vesper', style:'calm, clever and lightly witty', pitch:1.2, rate:0.95, match:/\b(vesper|vespa|whisper)\b/i},
+  nova:   {name:'Nova',   style:'curious, warm and cheerful', pitch:1.5, rate:1.05, match:/\bnova\b/i}
+};
+const $ = id => document.getElementById(id);
+let last = 'volt', lines = [], run = 0, busy = false;
+
+for (const k in bots) {
+  const d = document.createElement('div');
+  d.id = k; d.textContent = bots[k].name; d.style.setProperty('--c', `var(--${k})`);
+  $('who').append(d);
+}
+function add(who, text, key) {
+  const p = document.createElement('p');
+  p.textContent = who + ': ' + text;
+  if (key) p.style.setProperty('--c', `var(--${key})`);
+  $('log').append(p); $('log').scrollTop = 1e9;
+}
+function light(k) { for (const n in bots) $(n).classList.toggle('on', n === k); }
+function say(k, text) {
+  return new Promise(done => {
+    if (!window.speechSynthesis) return setTimeout(done, 1500);
+    const u = new SpeechSynthesisUtterance(text);
+    u.pitch = bots[k].pitch; u.rate = bots[k].rate;
+    const t = setTimeout(done, 2000 + text.length * 90);
+    u.onend = u.onerror = () => { clearTimeout(t); done(); };
+    speechSynthesis.speak(u);
+  });
+}
+async function answer(k, task, id) {
+  const b = bots[k];
+  light(k);
+  const prompt = `In this chat you are ${b.name}, one of three AI assistants (Volt, Vesper, Nova) made into an app by Lisara Kodikara. Your style is ${b.style}. Speak only as ${b.name}, in 1 to 3 short sentences, without writing your name first.\n\nConversation so far:\n${lines.slice(-10).join('\n')}\n\n${task}`;
+  try {
+    const r = await fetch(URL_, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({messages:[{role:'user', content:prompt}]})});
+    if (!r.ok) throw new Error('server said ' + r.status);
+    const text = (await r.json()).text;
+    if (id !== run) return false;
+    if (text.startsWith('Server error')) { add('Problem', text); return false; }
+    lines.push(b.name + ': ' + text);
+    add(b.name, text, k);
+    await say(k, text);
+    return id === run;
+  } catch (e) {
+    add('Problem', 'No answer from the server (' + e.message + ').');
+    return false;
+  }
+}
+function halt() { run++; busy = false; window.speechSynthesis?.cancel(); light(); }
+async function talk(topic) {
+  halt(); const id = run; busy = true;
+  topic = topic || 'what makes a good day';
+  add('You', 'Talk about ' + topic);
+  lines.push('Lisara: Talk to each other about ' + topic);
+  const order = ['volt','vesper','nova'];
+  for (let i = 0; i < 6; i++) {
+    if (!await answer(order[i % 3], `Continue the chat about "${topic}". Reply to what the last speaker said${i === 5 ? ' and wrap it up' : ''}.`, id)) break;
+  }
+  if (id === run) { busy = false; light(); }
+}
+async function ask(text) {
+  text = text.trim(); if (!text) return;
+  $('q').value = '';
+  const m = text.match(/^(?:everyone|all of you|guys)?[, ]*talk (?:to each other )?about (.+)/i);
+  if (m) return talk(m[1]);
+  halt(); const id = run;
+  let found = Object.keys(bots)
+    .map(k => [k, text.search(bots[k].match)])
+    .filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  if (/\b(everyone|all of you)\b/i.test(text)) found = Object.keys(bots);
+  if (!found.length) found = [last];
+  add('You', text); lines.push('Lisara: ' + text);
+  for (const k of found) {
+    last = k;
+    if (!await answer(k, 'Answer the last message from Lisara.', id)) break;
+  }
+  if (id === run) light();
+}
+$('send').onclick = () => ask($('q').value);
+$('q').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) ask($('q').value); };
+$('chat').onclick = () => { const t = $('q').value.trim(); $('q').value = ''; talk(t); };
+$('stop').onclick = halt;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) $('mic').hidden = true;
+else $('mic').onclick = () => {
+  halt();
+  const r = new SR();
+  r.lang = 'en-US';
+  r.onresult = e => ask(e.results[0][0].transcript);
+  r.onerror = () => add('Problem', 'I could not hear you. Check the microphone, or type instead.');
+  r.onend = () => { $('mic').textContent = 'Talk'; };
+  $('mic').textContent = 'Listening…';
+  r.start();
+};
+</script>
+</body>
+</html>

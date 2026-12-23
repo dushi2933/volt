@@ -9,7 +9,7 @@ window.claude={use:async n=>{if(n!=="sample")return null;
 const f=async(p,o={})=>{let image;if(o.images&&o.images[0])image=await new Promise(res=>{const x=new FileReader();x.onload=()=>res(x.result.split(",")[1]);x.readAsDataURL(o.images[0])});
 const r=await fetch(AI_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:typeof p==="string"?[{role:"user",content:p}]:p,image})});
 if(!r.ok)throw new Error("AI request failed");const j=await r.json();o.onText&&o.onText({text:j.text});return j};
-f.limits=async()=>({images:true,webSearch:false});return f}};
+f.limits=async()=>({images:false,webSearch:false});return f}};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script>
 
@@ -41,6 +41,7 @@ button{cursor:pointer}button:hover,button.on{border-color:var(--a);color:var(--a
 #q{flex:1;min-width:0}video{width:100%;margin-top:8px}[hidden]{display:none!important}
 ul{padding-left:18px;margin:6px 0;overflow-wrap:anywhere}
 </style>
+<style>#cam{display:none}</style>
 </head>
 <body>
 <main>
@@ -77,11 +78,11 @@ ul{padding-left:18px;margin:6px 0;overflow-wrap:anywhere}
 <svg viewBox="0 0 200 120" style="width:100%;fill:none;stroke:var(--a);stroke-width:3" role="img" aria-label="Selected gear"><path id="shape"/></svg>
 <p id="gearinfo">Choose a rig to inspect it.</p></section>
 <section><h3>Camera watch</h3><video id="watch" autoplay playsinline muted hidden></video><div class="row"><button id="guard">Start watching</button></div><p id="motion" role="status">Camera is off. Nothing is recorded or saved.</p></section>
-<section><h3>Inbox</h3><div class="row"><button id="mail">Show recent email</button></div><p id="mailstate" role="status">Your messages load only when you press the button.</p><ul id="mails"></ul></section>
+
 <section><h3>Budget</h3><p>Type your own numbers. No bank is connected.</p><div class="row"><input id="item" placeholder="Item" aria-label="Item" style="flex:1;min-width:0"><input id="amt" type="number" step="any" placeholder="Amount" aria-label="Amount" style="width:8em"></div><div class="row"><button data-money="1">Add income</button><button data-money="-1">Add expense</button><button id="undo">Remove last</button></div><ul id="spend"></ul><p id="total" role="status"></p></section>
 <section><h3>Color workshop</h3><p>Pick a finish for VOLT’s accent color.</p><div class="row"><button data-paint="">Original</button><button data-paint="#2b8ad6">Lagoon</button><button data-paint="#b45fd0">Orchid</button><button data-paint="#b58100">Honey</button></div></section>
 <section><h3>VOLT Investments (practice)</h3><p>Play money and made-up returns. Not an offer or financial advice.</p>
-<p><label>Amount <input id="inv" type="number" min="0" value="1000" style="width:8em"></label></p><p><label>Yearly return <input id="rate" type="range" min="-20" max="20" value="5"></label></p><p><label>Years <input id="yrs" type="range" min="1" max="30" value="10"></label></p><p id="worth" role="status"></p><h3>Support VOLT (demo)</h3><p>No money is taken and no shares are offered.</p><div class="row"><input id="give" type="number" min="1" max="100000" value="1" aria-label="Demo amount in dollars" style="width:9em"><button id="pledge">Add demo support</button><button id="reset">Clear demo</button></div><p id="raised" role="status"></p></section>
+<p><label>Amount <input id="inv" type="number" min="0" value="1000" style="width:8em"></label></p><p><label>Yearly return <input id="rate" type="range" min="-20" max="20" value="5"></label></p><p><label>Years <input id="yrs" type="range" min="1" max="30" value="10"></label></p><p id="worth" role="status"></p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -165,15 +166,6 @@ $('guard').onclick=async()=>{if(eye){stopWatch(`Camera is off. Motion was detect
  const x=Object.assign(document.createElement('canvas'),{width:64,height:48}).getContext('2d',{willReadFrequently:true});
  tick=setInterval(()=>{if(!v.videoWidth)return;x.drawImage(v,0,0,64,48);const d=x.getImageData(0,0,64,48).data;let changed=0;if(prev)for(let i=0;i<d.length;i+=4)if(Math.abs(d[i+1]-prev[i+1])>30)changed++;prev=d;
   if(changed>150&&Date.now()>ready&&Date.now()-last>5000){last=Date.now();hits++;$('motion').textContent=`Motion detected at ${new Date().toLocaleTimeString()}.`;say('Motion detected.')}},400)};
-const plain=s=>new DOMParser().parseFromString(String(s||''),'text/html').body.textContent;
-$('mail').onclick=async()=>{const st=$('mailstate');st.textContent='Loading…';$('mail').disabled=true;
- try{const mcp=await window.claude?.use('mcp');if(!mcp){st.textContent='Email isn’t available in this view.';return}
-  const r=await mcp.callTool('Gmail','search_threads',{pageSize:5,query:'in:inbox',view:'THREAD_VIEW_SUMMARY'},{cache:false});
-  let data=r.payload;if(typeof data==='string')data=JSON.parse(data);
-  const list=(data.threads||[]).map(t=>{const m=t.messages?.[0]||{},li=document.createElement('li'),who=m.addressDisplayNames?.find(a=>a.emailAddress===m.sender)?.displayName||m.sender||'Unknown sender';li.textContent=`${who}: ${plain(m.subject)||'(no subject)'}`;return li});
-  $('mails').replaceChildren(...list);st.textContent=list.length?'Your latest inbox messages.':'No messages found.';
- }catch(e){$('mails').replaceChildren();st.textContent=e.code==='server_not_connected'?'Connect Gmail in Claude’s settings, then try again.':e.code==='needs_reauth'?'Reconnect Gmail in Claude’s settings, then try again.':'Couldn’t load email. Allow Gmail access and try again.'}
- finally{$('mail').disabled=false}};
 let money=[];try{const m=JSON.parse(localStorage.getItem('money'));if(Array.isArray(m))money=m}catch(e){}
 const fmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
 function drawMoney(){$('spend').replaceChildren(...money.slice(-6).map(e=>{const li=document.createElement('li');li.textContent=`${e.name}: ${e.v>0?'+':''}${fmt(e.v)}`;return li}));$('total').textContent='Balance: '+fmt(money.reduce((s,e)=>s+e.v,0));try{localStorage.setItem('money',JSON.stringify(money))}catch(e){}}
@@ -184,10 +176,6 @@ document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>paint(b.datas
 try{paint(localStorage.getItem('paint')||'')}catch(e){}
 function grow(){const a=Math.max(0,+$('inv').value||0),r=+$('rate').value,y=+$('yrs').value;$('worth').textContent=`At ${r}% a year for ${y} year(s), it would be ${(a*(1+r/100)**y).toLocaleString(undefined,{maximumFractionDigits:0})}. Real investments can lose money.`}
 ['inv','rate','yrs'].forEach(i=>$(i).oninput=grow);grow();
-let gifts=[];try{const g=JSON.parse(localStorage.getItem('gifts'));if(Array.isArray(g))gifts=g}catch(e){}
-function drawGifts(){$('raised').textContent=`Demo total: $${gifts.reduce((a,b)=>a+b,0).toLocaleString()} from ${gifts.length} demo payment(s).`;try{localStorage.setItem('gifts',JSON.stringify(gifts))}catch(e){}}
-$('pledge').onclick=()=>{const v=+$('give').value;if(!(v>=1&&v<=100000)){$('raised').textContent='Choose an amount from $1 to $100,000.';return}gifts.push(v);drawGifts()};
-$('reset').onclick=()=>{gifts=[];drawGifts()};drawGifts();
 setInterval(()=>{const now=Date.now();$('time').textContent=new Date().toLocaleTimeString();$('net').textContent=navigator.onLine?'Online':'Offline';
  timers=timers.filter(t=>{if(t>now)return true;reply('Your timer is done.');return false});
  $('tm').textContent=timers.length?timers.map(t=>Math.ceil((t-now)/1000)+'s').join(', '):'None'},1000);
@@ -226,7 +214,8 @@ function listen(){if(!SR){add('Voice input needs Chrome or Edge.');return}if(rec
 $('core').onclick=listen;
 $('wake').onclick=()=>{waking=!waking;$('wake').textContent='Wake word: '+(waking?'on':'off');if(waking)listen();else rec?.abort()};
 </script>
-<p style="text-align:center"><a href="nova.html" style="color:var(--a);font-weight:bold">Open Nova</a></p>
+
+<p style="text-align:center"><a href="vesper.html" style="color:var(--a);font-weight:bold">Open Vesper</a> · <a href="nova.html" style="color:var(--a);font-weight:bold">Open Nova</a> · <a href="team.html" style="color:var(--a);font-weight:bold">Talk together</a></p>
 <p style="text-align:center;font-size:12px">Replies are written by AI and can be wrong. <a href="mailto:lisarasecret@gmail.com?subject=volt%20bad%20reply">Report a reply</a> · <a href="privacy.html">Privacy</a></p><style>#plus{max-width:520px;margin:16px auto;padding:12px;border:1px solid var(--a);border-radius:12px}#plus button,#plus select,#plus textarea{font:inherit;padding:8px;margin:4px}#plus textarea{width:100%;box-sizing:border-box}#ttt{display:grid;grid-template-columns:repeat(3,64px);gap:4px;justify-content:center}#ttt button{height:64px;margin:0}#pout{white-space:pre-wrap}</style>
 <details id="plus"><summary><b>VOLT Plus</b></summary>
 <p>Smart AI helpers: coming soon.</p>

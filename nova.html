@@ -9,8 +9,13 @@ button,input{font:inherit;padding:10px 14px;margin:4px;background:var(--p);color
 #core{width:160px;height:160px;border-radius:50%;margin:16px auto;cursor:pointer;border:4px solid var(--a);box-shadow:0 0 36px var(--a);background:radial-gradient(circle,#fff 0 14%,var(--a) 34%,transparent 46%),repeating-conic-gradient(var(--a) 0 3deg,transparent 3deg 30deg)}
 .on{animation:s 2s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
 #log{min-height:120px;text-align:left;white-space:pre-wrap}meter{width:80%;height:20px}a{color:var(--a)}
-</style></head><body><main>
-<a href="./">← Back to VOLT</a>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap"><style>
+:root{--bg:#f3effa;--panel:#fff;--ink:#22143a;--dim:#655780;--a:#0b7f66;--b:#c2415b;--line:#cfc3e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}
+:root{--p:var(--panel);--i:var(--ink);--l:var(--line)}body,button,input{font-family:'Chakra Petch',system-ui,sans-serif}section,#log p{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}a{color:var(--a)}</style>
+</head><body><main><p style="margin:0;text-align:center"><a href="./">Back to VOLT</a></p>
+
 <section><h1>NOVA</h1><div id="core" title="Tap to talk"></div><p id="st">Tap the core to talk.</p></section>
 <section><div id="log">Nova online. How can I help?</div>
 <input id="q" placeholder="Ask Nova" aria-label="Ask Nova"><button id="send">Send</button><button id="voice">Voice replies: on</button></section>

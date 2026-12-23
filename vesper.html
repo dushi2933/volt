@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+const AI_URL="https://volt-server.lisarasecret.workers.dev";
+window.claude={use:async n=>{if(n!=="sample")return null;
+const f=async(p,o={})=>{let image;if(o.images&&o.images[0])image=await new Promise(res=>{const x=new FileReader();x.onload=()=>res(x.result.split(",")[1]);x.readAsDataURL(o.images[0])});
+const r=await fetch(AI_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:typeof p==="string"?[{role:"user",content:p}]:p,image})});
+if(!r.ok)throw new Error("AI request failed");const j=await r.json();o.onText&&o.onText({text:j.text});return j};
+f.limits=async()=>({images:false,webSearch:false});return f}};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vesper</title>
+<meta name="claude:search" content="Vesper is a voice assistant with a futuristic heads-up display. You can talk or type to it, hear spoken replies, search the web, show it things through the camera, set timers, keep notes and check device status.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap">
+<style>
+:root{--bg:#f3effa;--panel:#fff;--ink:#22143a;--dim:#655780;--a:#0b7f66;--b:#c2415b;--line:#cfc3e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Chakra Petch',system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+h1{margin:0;font-size:2rem;letter-spacing:.12em}
+section{background:var(--panel);border:1px solid var(--line);padding:14px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+#core{width:150px;height:150px;display:block;margin:8px auto;fill:none;stroke:var(--a);stroke-width:2}
+#core g{transform-origin:50px 50px;animation:spin 24s linear infinite}
+.busy #core g{animation-duration:2s;stroke:var(--b)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#core g{animation:none}}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}dt{color:var(--dim)}dd{margin:0;text-align:right}
+#log{height:340px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#log p{margin:0 0 10px}.me{color:var(--dim);text-align:right}
+button,input{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);padding:8px 12px}
+button{cursor:pointer}button:hover,button.on{border-color:var(--a);color:var(--a)}
+:focus-visible{outline:2px solid var(--b)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#q{flex:1;min-width:0}video{width:100%;margin-top:8px}[hidden]{display:none!important}
+ul{padding-left:18px;margin:6px 0;overflow-wrap:anywhere}
+</style>
+<style>#cam{display:none}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap"><style>
+:root{--bg:#f3effa;--panel:#fff;--ink:#22143a;--dim:#655780;--a:#0b7f66;--b:#c2415b;--line:#cfc3e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#180f2b;--panel:#231740;--ink:#eee8ff;--dim:#a99cc9;--a:#62f0c4;--b:#ff8298;--line:#45336e;color-scheme:dark}
+:root{--p:var(--panel);--i:var(--ink);--l:var(--line)}body,button,input{font-family:'Chakra Petch',system-ui,sans-serif}section,#log p{clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}a{color:var(--a)}</style>
+</head>
+<body>
+<main><p style="grid-column:1/-1;margin:0"><a href="./">Back to VOLT</a></p>
+<section>
+<h1>VESPER</h1>
+<svg id="core" viewBox="0 0 100 100" aria-hidden="true"><g><path d="M50 4 90 27V73L50 96 10 73V27Z" stroke-dasharray="38 8"/></g><path d="M50 22 74 36V64L50 78 26 64V36Z"/><path d="M36 40 50 64 64 40"/></svg>
+<p id="status" role="status" style="text-align:center">Ready when you are.</p>
+<dl><dt>Time</dt><dd id="time"></dd><dt>Battery</dt><dd id="bat">Not shared</dd><dt>Network</dt><dd id="net"></dd><dt>Timers</dt><dd id="tm">None</dd></dl>
+<h3>Notes</h3><ul id="notes"></ul>
+</section>
+<section>
+<div id="log" aria-live="polite"></div>
+<div class="row"><input id="q" placeholder="Ask anything" aria-label="Message"><button id="send">Send</button></div>
+<div class="row">
+<button id="mic" hidden>Talk</button><button id="voice" class="on" aria-pressed="true">Voice replies</button><button id="test">Test voice</button>
+<button id="web" aria-pressed="false" hidden>Web search</button><button id="cam">Open camera</button><button id="brief">Status report</button><button id="install" hidden></button>
+</div>
+<video id="vid" autoplay playsinline muted hidden></video>
+</section>
+<section><h3>Quick timers</h3><div class="row"><button data-cmd="timer 1 min">1 min</button><button data-cmd="timer 5 min">5 min</button><button data-cmd="timer 15 min">15 min</button><button data-cmd="timer 30 min">30 min</button></div>
+<h3>Protocols</h3><div class="row"><button id="focus">Focus</button><button id="stealth">Stealth</button><button id="wipe">Fresh start</button></div></section>
+<section><h3>Wearable lab (simulation)</h3>
+<label>Power <input type="range" class="cal" value="70"></label><br><label>Grip sensor <input type="range" class="cal" value="50"></label><br><label>Cooling <input type="range" class="cal" value="60"></label>
+<div class="row"><button id="check">Run system check</button></div></section>
+<section><h3>Signal sweep</h3><canvas id="radar" width="260" height="260" style="display:block;margin:auto;max-width:100%;touch-action:manipulation" aria-label="Radar game"></canvas><p id="score" role="status">Tap signals before they fade.</p><div class="row"><button id="play">Start 30-second round</button></div></section>
+<section><h3>Ambient player</h3><div class="row"><button class="tune" data-n="220,277,330,415">Calm</button><button class="tune" data-n="147,220,294,220">Workshop</button><button class="tune" data-n="330,392,494,587">Bright</button><button id="hush">Stop</button></div>
+<h3>Blueprint viewer</h3><div class="row"><button data-part="0">Sensor band</button><button data-part="1">Power cell</button><button data-part="2">Cooling fins</button></div>
+<svg viewBox="0 0 240 90" style="width:100%;fill:none;stroke:var(--a);stroke-width:2" aria-hidden="true"><rect class="part" x="10" y="25" width="60" height="40" rx="20"/><path class="part" d="M90 20h60v50H90zM112 20v-8h16v8"/><path class="part" d="M175 20v50M190 20v50M205 20v50M220 20v50"/></svg><p id="info">Choose a part.</p></section>
+<section><h3>Smart home (simulation)</h3><div class="row"><button data-home="lights" aria-pressed="false">Lights: off</button><button data-home="fan" aria-pressed="false">Fan: off</button><button data-home="door lock" aria-pressed="false">Door lock: off</button></div>
+<p><label>Thermostat <input id="temp" type="range" min="16" max="30" value="24"></label> <output id="deg">24 °C</output></p><p>Try typing “lights on” or “fan off”. No real devices are connected.</p></section>
+<section><h3>Gear vault</h3><div class="row"><button data-gear="0">Kestrel</button><button data-gear="1">Tortoise</button><button data-gear="2">Otter</button></div>
+<svg viewBox="0 0 200 120" style="width:100%;fill:none;stroke:var(--a);stroke-width:3" role="img" aria-label="Selected gear"><path id="shape"/></svg>
+<p id="gearinfo">Choose a rig to inspect it.</p></section>
+<section><h3>Camera watch</h3><video id="watch" autoplay playsinline muted hidden></video><div class="row"><button id="guard">Start watching</button></div><p id="motion" role="status">Camera is off. Nothing is recorded or saved.</p></section>
+
+<section><h3>Budget</h3><p>Type your own numbers. No bank is connected.</p><div class="row"><input id="item" placeholder="Item" aria-label="Item" style="flex:1;min-width:0"><input id="amt" type="number" step="any" placeholder="Amount" aria-label="Amount" style="width:8em"></div><div class="row"><button data-money="1">Add income</button><button data-money="-1">Add expense</button><button id="undo">Remove last</button></div><ul id="spend"></ul><p id="total" role="status"></p></section>
+<section><h3>Color workshop</h3><p>Pick a finish for Vesper’s accent color.</p><div class="row"><button data-paint="">Original</button><button data-paint="#2b8ad6">Lagoon</button><button data-paint="#b45fd0">Orchid</button><button data-paint="#b58100">Honey</button></div></section>
+<section><h3>Vesper Investments (practice)</h3><p>Play money and made-up returns. Not an offer or financial advice.</p>
+<p><label>Amount <input id="inv" type="number" min="0" value="1000" style="width:8em"></label></p><p><label>Yearly return <input id="rate" type="range" min="-20" max="20" value="5"></label></p><p><label>Years <input id="yrs" type="range" min="1" max="30" value="10"></label></p><p id="worth" role="status"></p></section>
+<p style="font-size:12px">Replies are written by AI and can be wrong. <a href="mailto:lisarasecret@gmail.com?subject=Vesper%20bad%20reply">Report a reply</a> · <a href="privacy.html">Privacy</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let ai=null,useWeb=false,speak=true,busy=false,history=[],notes=[],timers=[],stream=null,canSee=false;
+try{notes=JSON.parse(localStorage.getItem('notes'))||[]}catch(e){}
+function add(text,cls){const p=document.createElement('p');p.className=cls||'';p.textContent=text;$('log').append(p);$('log').scrollTop=1e9;return p}
+function say(t){if(!speak||!window.speechSynthesis)return;speechSynthesis.cancel();speechSynthesis.resume();for(const part of t.match(/[^.!?\n]{1,180}[.!?]*/g)||[])speechSynthesis.speak(new SpeechSynthesisUtterance(part))}
+let primed=false;addEventListener('click',()=>{if(primed||!window.speechSynthesis)return;primed=true;speechSynthesis.speak(new SpeechSynthesisUtterance(' '))},true);
+function reply(t){add(t);say(t)}
+function drawNotes(){$('notes').replaceChildren(...(notes.length?notes:['Say “note buy milk” to add one.']).map(n=>{const l=document.createElement('li');l.textContent=n;return l}));try{localStorage.setItem('notes',JSON.stringify(notes))}catch(e){}}
+function report(){return `It’s ${new Date().toLocaleTimeString()}. Network ${navigator.onLine?'online':'offline'}. Battery: ${$('bat').textContent}. ${timers.length} timer(s) running and ${notes.length} note(s) saved.`}
+const home={};
+function setHome(k,on){home[k]=on;const b=document.querySelector(`[data-home="${k}"]`);b.textContent=k[0].toUpperCase()+k.slice(1)+': '+(on?'on':'off');toggle(b,on)}
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>setHome(b.dataset.home,!home[b.dataset.home]));
+$('temp').oninput=()=>$('deg').textContent=$('temp').value+' °C';
+function local(t){let m;
+ if(m=t.match(/^(?:turn )?(lights|fan|door lock) (on|off)[.!]?$/i)){const k=m[1].toLowerCase(),on=m[2].toLowerCase()==='on';setHome(k,on);reply(`Simulated ${k} ${on?'on':'off'}.`);return true}
+ if(m=t.match(/^(?:set (?:a )?)?timer (?:for )?(\d+) ?(sec|min|hour)/i)){const s=m[1]*({sec:1,min:60,hour:3600})[m[2].toLowerCase()];timers.push(Date.now()+s*1000);reply(`Timer set for ${m[1]} ${m[2].toLowerCase()}(s). Keep this page open.`)}
+ else if(m=t.match(/^(?:take a )?note:? (.+)/i)){notes.push(m[1]);drawNotes();reply('Noted.')}
+ else if(/^clear notes/i.test(t)){notes=[];drawNotes();reply('Notes cleared.')}
+ else if(/^(status report|diagnostics)/i.test(t))reply(report());
+ else return false;return true}
+async function ask(text,image){
+ text=text.trim();if(!text||busy)return;
+ add(text,'me');$('q').value='';
+ if(!image&&local(text))return;
+ if(!ai){reply('My AI link isn’t available in this view. Timers, notes and status reports still work.');return}
+ busy=true;document.body.classList.add('busy');$('status').textContent='Thinking…';
+ const rules=`You are Vesper, an original AI assistant: calm, capable, lightly witty. Reply in the user's language, in short plain text without markdown. Now: ${new Date().toString()}. Saved notes: ${JSON.stringify(notes)}. You cannot control devices; say so if asked. ${useWeb?'':'You have no live web access for this reply.'}`;
+ const msgs=[...history.slice(-8),{role:'user',content:text}];
+ msgs[0]={role:'user',content:rules+'\n\nUser: '+msgs[0].content};
+ const out=add('…');
+ try{
+  const opts={cache:false,onText:({text})=>{out.textContent=text}};
+  if(image)opts.images=[image];if(useWeb)opts.webSearch=true;
+  const r=await ai(msgs,opts);out.textContent=r.text;say(r.text);
+  for(const s of r.sources||[])if(/^https?:/.test(s.url)){const a=document.createElement('a');a.href=s.url;a.textContent=s.title||s.url;a.target='_blank';a.rel='noopener';a.style.cssText='display:block;color:var(--a)';out.append(a)}
+  history.push({role:'user',content:text},{role:'assistant',content:r.text});
+ }catch(e){out.textContent=e.code==='rate_limited'?'Too many requests. Wait a minute, then try again.':e.code==='not_granted'?'Permission to use AI was declined, so I can only do timers, notes and status reports.':'That request failed. Please try again.'}
+ busy=false;document.body.classList.remove('busy');$('status').textContent='Ready when you are.';
+}
+$('send').onclick=()=>ask($('q').value);
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)ask($('q').value)};
+$('brief').onclick=()=>ask('Status report');
+function toggle(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+$('voice').onclick=()=>{speak=!speak;toggle($('voice'),speak);if(!speak)window.speechSynthesis?.cancel()};
+$('test').onclick=()=>{if(!window.speechSynthesis){add('This app or browser can’t speak aloud. Try opening Vesper in Edge or Chrome.');return}speak=true;toggle($('voice'),true);say('Vesper online. I can hear myself, so you should too.')};
+$('web').onclick=()=>{useWeb=!useWeb;toggle($('web'),useWeb)};
+$('cam').onclick=async()=>{
+ if(!stream){try{stream=await navigator.mediaDevices.getUserMedia({video:true});$('vid').srcObject=stream;$('vid').hidden=false;$('cam').textContent='Scan this'}catch(e){add('The camera isn’t available here.')}return}
+ const v=$('vid'),c=document.createElement('canvas');if(!v.videoWidth)return;
+ c.width=Math.min(v.videoWidth,800);c.height=c.width*v.videoHeight/v.videoWidth;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+ stream.getTracks().forEach(t=>t.stop());stream=null;v.hidden=true;$('cam').textContent='Open camera';
+ if(!canSee){add('I can’t analyze images in this view.');return}
+ c.toBlob(b=>ask($('q').value||'What do you see?',b),'image/jpeg',.8)};
+document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{add(b.dataset.cmd,'me');local(b.dataset.cmd)});
+$('focus').onclick=()=>{timers.push(Date.now()+25*60000);reply('Focus protocol started. 25 minutes on the clock.')};
+$('stealth').onclick=()=>{speak=false;window.speechSynthesis?.cancel();toggle($('voice'),false);add('Stealth protocol: voice replies are off.')};
+let armed=0;$('wipe').onclick=()=>{if(Date.now()>armed){armed=Date.now()+5000;add('Press Fresh start again within 5 seconds to clear notes, timers and chat.');return}armed=0;notes=[];timers=[];history=[];drawNotes();$('log').replaceChildren();reply('All clear.')};
+$('check').onclick=()=>{const[p,g,c]=[...document.querySelectorAll('.cal')].map(i=>+i.value);reply(`Simulated check. Power ${p}%, grip sensor ${g}%, cooling ${c}%. ${p>c+20?'Warning: raise cooling before running this much power.':'All readings are balanced.'}`)};
+const rc=$('radar').getContext('2d');let blip=null,score=0,end=0,angle=0;
+function spawn(){const a=Math.random()*6.28,r=20+Math.random()*95;blip={x:130+Math.cos(a)*r,y:130+Math.sin(a)*r,t:Date.now()}}
+setInterval(()=>{if(document.hidden)return;const css=getComputedStyle(document.documentElement),a=css.getPropertyValue('--a'),b=css.getPropertyValue('--b');rc.clearRect(0,0,260,260);rc.strokeStyle=a;rc.lineWidth=1;for(const r of[40,80,120]){rc.beginPath();rc.arc(130,130,r,0,7);rc.stroke()}angle+=.08;rc.beginPath();rc.moveTo(130,130);rc.lineTo(130+120*Math.cos(angle),130+120*Math.sin(angle));rc.stroke();
+ if(!end)return;if(Date.now()>end){end=0;blip=null;$('score').textContent=`Round over. You caught ${score}.`;return}if(!blip||Date.now()-blip.t>1600)spawn();rc.fillStyle=b;rc.beginPath();rc.arc(blip.x,blip.y,10,0,7);rc.fill()},50);
+$('play').onclick=()=>{score=0;end=Date.now()+30000;spawn();$('score').textContent='Score 0'};
+$('radar').onpointerdown=e=>{if(!blip)return;const q=e.target.getBoundingClientRect(),k=260/q.width;if(Math.hypot((e.clientX-q.left)*k-blip.x,(e.clientY-q.top)*k-blip.y)<22){$('score').textContent='Score '+(++score);spawn()}};
+let audio,loop;const hush=()=>clearInterval(loop);$('hush').onclick=hush;
+document.querySelectorAll('.tune').forEach(el=>el.onclick=()=>{hush();audio??=new AudioContext();audio.resume();const n=el.dataset.n.split(',');let i=0;const play=()=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=+n[i++%n.length];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.2);g.gain.linearRampToValueAtTime(0,t+1.4);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+1.5)};play();loop=setInterval(play,700)});
+const info=['Sensor band: reads wrist movement and grip.','Power cell: a rechargeable pack that feeds the sensors.','Cooling fins: carry heat away from the power cell.'];
+document.querySelectorAll('[data-part]').forEach(el=>el.onclick=()=>{const i=+el.dataset.part;$('info').textContent=info[i];document.querySelectorAll('.part').forEach((p,j)=>p.style.stroke=i===j?'var(--b)':'')});
+const gear=[
+['M100 55 20 20 55 70 100 65 145 70 180 20ZM100 40v55','Kestrel glider frame',90,30,55],
+['M40 95Q40 25 100 25T160 95ZM70 95 85 30M130 95 115 30M45 70H155','Tortoise shield pack',25,95,70],
+['M25 65Q60 30 100 65T175 65M25 90Q60 55 100 90T175 90M100 20v25','Otter dive vest',60,55,85]];
+document.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>{const[d,name,speed,guard,power]=gear[b.dataset.gear];$('shape').setAttribute('d',d);$('gearinfo').textContent=`${name}. Speed ${speed}, protection ${guard}, endurance ${power} (out of 100, fictional).`;document.querySelectorAll('[data-gear]').forEach(o=>toggle(o,o===b))});
+let eye=null,tick,prev,hits=0,starting=false;
+function stopWatch(msg){clearInterval(tick);eye?.getTracks().forEach(t=>t.stop());eye=null;$('watch').hidden=true;$('guard').textContent='Start watching';$('motion').textContent=msg}
+$('guard').onclick=async()=>{if(eye){stopWatch(`Camera is off. Motion was detected ${hits} time(s).`);return}if(starting)return;starting=true;
+ try{eye=await navigator.mediaDevices.getUserMedia({video:true})}catch(e){$('motion').textContent='The camera isn’t available here.';starting=false;return}
+ starting=false;const v=$('watch');v.srcObject=eye;v.hidden=false;prev=null;hits=0;let last=0;const ready=Date.now()+2000;$('guard').textContent='Stop watching';$('motion').textContent='Watching. Keep this page open.';
+ const x=Object.assign(document.createElement('canvas'),{width:64,height:48}).getContext('2d',{willReadFrequently:true});
+ tick=setInterval(()=>{if(!v.videoWidth)return;x.drawImage(v,0,0,64,48);const d=x.getImageData(0,0,64,48).data;let changed=0;if(prev)for(let i=0;i<d.length;i+=4)if(Math.abs(d[i+1]-prev[i+1])>30)changed++;prev=d;
+  if(changed>150&&Date.now()>ready&&Date.now()-last>5000){last=Date.now();hits++;$('motion').textContent=`Motion detected at ${new Date().toLocaleTimeString()}.`;say('Motion detected.')}},400)};
+let money=[];try{const m=JSON.parse(localStorage.getItem('money'));if(Array.isArray(m))money=m}catch(e){}
+const fmt=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+function drawMoney(){$('spend').replaceChildren(...money.slice(-6).map(e=>{const li=document.createElement('li');li.textContent=`${e.name}: ${e.v>0?'+':''}${fmt(e.v)}`;return li}));$('total').textContent='Balance: '+fmt(money.reduce((s,e)=>s+e.v,0));try{localStorage.setItem('money',JSON.stringify(money))}catch(e){}}
+document.querySelectorAll('[data-money]').forEach(b=>b.onclick=()=>{const v=Math.abs(+$('amt').value);if(!v){$('total').textContent='Enter an amount first.';return}money.push({name:$('item').value.trim()||'Item',v:v*b.dataset.money});$('item').value=$('amt').value='';drawMoney()});
+$('undo').onclick=()=>{money.pop();drawMoney()};drawMoney();
+function paint(c){const s=document.documentElement.style;c?s.setProperty('--a',c):s.removeProperty('--a');document.querySelectorAll('[data-paint]').forEach(b=>toggle(b,b.dataset.paint===c));try{localStorage.setItem('paint',c)}catch(e){}}
+document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>paint(b.dataset.paint));
+try{paint(localStorage.getItem('paint')||'')}catch(e){}
+function grow(){const a=Math.max(0,+$('inv').value||0),r=+$('rate').value,y=+$('yrs').value;$('worth').textContent=`At ${r}% a year for ${y} year(s), it would be ${(a*(1+r/100)**y).toLocaleString(undefined,{maximumFractionDigits:0})}. Real investments can lose money.`}
+['inv','rate','yrs'].forEach(i=>$(i).oninput=grow);grow();
+setInterval(()=>{const now=Date.now();$('time').textContent=new Date().toLocaleTimeString();$('net').textContent=navigator.onLine?'Online':'Offline';
+ timers=timers.filter(t=>{if(t>now)return true;reply('Your timer is done.');return false});
+ $('tm').textContent=timers.length?timers.map(t=>Math.ceil((t-now)/1000)+'s').join(', '):'None'},1000);
+navigator.getBattery?.().then(b=>{const f=()=>$('bat').textContent=Math.round(b.level*100)+'%'+(b.charging?', charging':'');f();b.onlevelchange=b.onchargingchange=f}).catch(()=>{});
+drawNotes();add('Vesper online. How can I help?');
+(async()=>{
+ if(!window.claude?.use)return;
+ claude.use('desktop').then(async d=>{
+  if(!d)return;
+  if(d.app){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#180f2b';x.fillRect(0,0,256,256);x.strokeStyle='#62f0c4';x.lineWidth=20;x.beginPath();x.moveTo(72,82);x.lineTo(128,184);x.lineTo(184,82);x.stroke();d.app.dock.setIcon(c.toDataURL('image/png')).catch(()=>{})}
+  const b=$('install');
+  const offer=s=>{if(s!=='available'&&s!=='installed')return;b.hidden=false;b.textContent=s==='installed'&&d.install.open?'Open app':'Install as app';b.onclick=()=>d.install[b.textContent==='Open app'?'open':'request']().then(offer).catch(()=>add('Installing didn’t work. Try “Install as app” in the page’s menu.'))};
+  if(d.install)offer(await d.install.state());
+ }).catch(()=>{});
+ claude.use('sample').then(async s=>{if(!s)return;ai=s;try{const l=await s.limits();canSee=!!l.images;$('web').hidden=!l.webSearch}catch(e){}});
+ const d=await claude.use('dictation');if(!d)return;
+ let live=false;$('mic').hidden=false;
+ d.onPartial(({text})=>$('q').value=text);
+ let heard='';d.onFinal(({text})=>{heard+=text+' '});
+ d.onState(({state})=>{live=state==='listening';toggle($('mic'),live);$('mic').textContent=live?'Stop and send':'Talk'});
+ $('mic').onclick=()=>{if(live){d.stop().then(()=>setTimeout(()=>{ask(heard);heard=''},100))}else{heard='';window.speechSynthesis?.cancel();d.start().catch(()=>add('Voice input was blocked. You can still type.'))}};
+})();
+</script>
+</body>
+</html>
